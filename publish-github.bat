@@ -2,6 +2,8 @@
 setlocal EnableExtensions EnableDelayedExpansion
 title RoverCam - Publish dan Build ke GitHub
 cd /d "%~dp0"
+set "RILIS=0"
+if /i "%~1"=="rilis" set "RILIS=1"
 
 echo ============================================================
 echo   RoverCam : publish ke GitHub dan build APK otomatis
@@ -40,10 +42,11 @@ echo.
 echo   [1] Publish dan build  (otomatis dipilih dalam 8 detik)
 echo   [2] Ganti config Firebase, lalu publish dan build
 echo   [3] Ganti akun GitHub
+echo   [4] Publish, build, lalu buat rilis versi baru di halaman Releases
+if "%RILIS%"=="1" echo   Mode rilis aktif dari rilis-github.bat
 set "EDITFB=0"
-choice /c 123 /t 8 /d 1 /m "Pilih"
-if errorlevel 3 goto SWITCH
-if errorlevel 2 set "EDITFB=1"
+choice /c 1234 /t 8 /d 1 /m "Pilih"
+if errorlevel 4 (set "RILIS=1") else if errorlevel 3 (goto SWITCH) else if errorlevel 2 set "EDITFB=1"
 
 REM Izin "workflow" wajib agar file .github/workflows bisa di-push
 gh auth status -h github.com 2>&1 | findstr /i "workflow" >nul
@@ -97,6 +100,8 @@ if errorlevel 1 (
 )
 git remote get-url origin >nul 2>&1
 if errorlevel 1 (git remote add origin "https://github.com/%FULL%.git") else (git remote set-url origin "https://github.com/%FULL%.git")
+REM Tampilan repo: deskripsi, link web viewer, topik
+gh repo edit "%FULL%" --description "Kamera live HP Android untuk rover ArduRover: WiFi/4G/Bluetooth auto switching, HUD kompas dan minimap, rekam, deteksi objek" --homepage "https://%GHUSER%.github.io/%REPO%/" --add-topic android,webrtc,ardupilot,ardurover,rover,robotics,firebase,camera,kotlin,leaflet --enable-wiki=false --enable-projects=false >nul 2>&1 && echo [ok] Deskripsi, link, dan topik repo diperbarui
 REM Folder hasil ekstrak zip baru belum punya riwayat git: sambungkan ke riwayat repo di GitHub
 git rev-parse --verify HEAD >nul 2>&1
 if errorlevel 1 (
@@ -181,6 +186,48 @@ echo   BERHASIL. APK ada di folder hasil-apk
 echo   Web viewer : https://%GHUSER%.github.io/%REPO%/
 echo ============================================================
 explorer "hasil-apk"
+if "%RILIS%"=="1" goto RILIS
+goto DONE
+
+REM ================= rilis versi baru =================
+:RILIS
+set "LAST="
+for /f "delims=" %%i in ('gh release list -R "%FULL%" -L 1 --json tagName -q ".[0].tagName" 2^>nul') do set "LAST=%%i"
+if "%LAST%"=="" set "NEXT=v2.0.0" & goto TAGIT
+for /f "tokens=1-3 delims=v." %%a in ("%LAST%") do (set "MA=%%a" & set "MI=%%b" & set "PA=%%c")
+set /a PA+=1
+set "NEXT=v%MA%.%MI%.%PA%"
+:TAGIT
+echo.
+echo Membuat rilis %NEXT% ...
+set "PREVID=none"
+for /f "delims=" %%i in ('gh run list -R "%FULL%" --workflow build-apk.yml -L 1 --json databaseId -q ".[0].databaseId" 2^>nul') do set "PREVID=%%i"
+git tag -f %NEXT% >nul 2>&1
+git push origin %NEXT%
+if errorlevel 1 goto FAIL
+set "RUNID="
+set /a TRY=0
+:WAITREL
+timeout /t 5 /nobreak >nul
+set /a TRY+=1
+set "CUR="
+for /f "delims=" %%i in ('gh run list -R "%FULL%" --workflow build-apk.yml -L 1 --json databaseId -q ".[0].databaseId" 2^>nul') do set "CUR=%%i"
+if not "%CUR%"=="" if not "%CUR%"=="%PREVID%" set "RUNID=%CUR%"
+if "%RUNID%"=="" if %TRY% LSS 24 goto WAITREL
+if "%RUNID%"=="" (
+  start "" "https://github.com/%FULL%/actions"
+  echo Build rilis belum terdeteksi. Pantau di browser.
+  goto DONE
+)
+echo Build rilis berjalan, biasanya 4 sampai 8 menit...
+gh run watch %RUNID% -R "%FULL%" --exit-status --interval 10
+if errorlevel 1 goto BUILDFAIL
+echo.
+echo ============================================================
+echo   RILIS %NEXT% SELESAI
+echo   https://github.com/%FULL%/releases/tag/%NEXT%
+echo ============================================================
+start "" "https://github.com/%FULL%/releases/tag/%NEXT%"
 goto DONE
 
 REM ================= subrutin =================

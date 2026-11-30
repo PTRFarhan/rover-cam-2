@@ -56,4 +56,14 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: RoverCam ${{ github.ref_name }}
           files: RoverCam-*.apk
+          generate_release_notes: true
+          body: |
+            ## Cara pasang
+            1. Unduh **RoverCam-*.apk** di bagian Assets di bawah.
+            2. Pasang di HP rover (Mode Kamera Rover) dan HP viewer (Mode Viewer).
+            3. Isi binding phrase yang sama di kedua HP.
+
+            Web viewer: https://ptrfarhan.github.io/rover-cam-2/
+            Daftar perubahan lengkap ada di [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
