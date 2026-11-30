@@ -117,7 +117,7 @@ if "%EDITFB%"=="1" (
 )
 findstr /c:"apiKey" "firebase-config.txt" >nul 2>&1
 if errorlevel 1 (
-  echo [i] firebase-config.txt kosong, config Firebase lama di GitHub tetap dipakai. Pilih menu 2 untuk menggantinya.
+  echo [i] firebase-config.txt kosong, dipakai config dari web/config.js. Pilih menu 2 untuk menggantinya.
 ) else (
   gh secret set FIREBASE_WEB_CONFIG -R "%FULL%" < "firebase-config.txt" && echo [ok] Secret FIREBASE_WEB_CONFIG
 )

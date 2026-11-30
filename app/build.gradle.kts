@@ -21,7 +21,11 @@ android {
         versionCode = runNumber
         versionName = "1.0.$runNumber"
 
-        buildConfigField("String", "FIREBASE_CONFIG", q(env("FIREBASE_WEB_CONFIG")))
+        // Cadangan: jika secret kosong, ambil config Firebase dari web/config.js
+        val fbText = env("FIREBASE_WEB_CONFIG").ifBlank {
+            rootProject.file("web/config.js").takeIf { it.exists() }?.readText()?.replace("\\\"", "\"") ?: ""
+        }
+        buildConfigField("String", "FIREBASE_CONFIG", q(fbText))
         buildConfigField("String", "DEFAULT_BIND", q(env("BIND_PHRASE")))
         buildConfigField("String", "TURN_URL", q(env("TURN_URL")))
         buildConfigField("String", "TURN_USER", q(env("TURN_USERNAME")))
