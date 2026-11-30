@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+
+        <TextView style="@style/SetLabel" android:text="Binding phrase (harus sama di HP rover dan viewer, contoh: 1)" />
+        <EditText android:id="@+id/etRoverId" style="@style/SetField" android:inputType="text" />
+
+        <TextView style="@style/SetLabel" android:text="Config Firebase (tempel objek firebaseConfig dari Firebase Console). Kosongkan untuk pakai bawaan build." />
+        <EditText android:id="@+id/etFirebase" style="@style/SetField" android:inputType="textMultiLine"
+            android:minLines="4" android:gravity="top" android:textSize="12sp" />
+
+        <TextView style="@style/SetLabel" android:text="TURN server (opsional, penting untuk 4G). URL dipisah koma, contoh turn:host:3478" />
+        <EditText android:id="@+id/etTurnUrl" style="@style/SetField" android:inputType="textUri" />
+        <EditText android:id="@+id/etTurnUser" style="@style/SetField" android:hint="username TURN" android:inputType="text" />
+        <EditText android:id="@+id/etTurnPass" style="@style/SetField" android:hint="password TURN" android:inputType="textPassword" />
+
+        <TextView style="@style/SetLabel" android:text="Resolusi kamera (contoh 640x480, 1280x720)" />
+        <EditText android:id="@+id/etRes" style="@style/SetField" android:inputType="text" />
+        <TextView style="@style/SetLabel" android:text="FPS target" />
+        <EditText android:id="@+id/etFps" style="@style/SetField" android:inputType="number" />
+        <TextView style="@style/SetLabel" android:text="Bitrate online (kbps). 800 kbps kira kira 360 MB per jam" />
+        <EditText android:id="@+id/etBitrate" style="@style/SetField" android:inputType="number" />
+        <TextView style="@style/SetLabel" android:text="Kualitas JPEG mode lokal (10 sampai 95)" />
+        <EditText android:id="@+id/etQuality" style="@style/SetField" android:inputType="number" />
+        <TextView style="@style/SetLabel" android:text="FPS Bluetooth (1 sampai 8, resolusi otomatis setengah)" />
+        <EditText android:id="@+id/etBtFps" style="@style/SetField" android:inputType="number" />
+        <TextView style="@style/SetLabel" android:text="Putar gambar (0, 90, 180, 270). Pakai 180 jika HP dipasang terbalik" />
+        <EditText android:id="@+id/etRotation" style="@style/SetField" android:inputType="number" />
+        <TextView style="@style/SetLabel" android:text="Port HTTP mode lokal" />
+        <EditText android:id="@+id/etPort" style="@style/SetField" android:inputType="number" />
+        <TextView style="@style/SetLabel" android:text="Viewer: IP kamera manual (opsional, contoh 192.168.43.1:8080). Kosongkan agar dicari otomatis" />
+        <EditText android:id="@+id/etManualHost" style="@style/SetField" android:inputType="textUri" />
+
+        <Button android:id="@+id/btnSave" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Simpan" />
+    </LinearLayout>
+</ScrollView>

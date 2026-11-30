@@ -1,0 +1,12 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+*.keystore
+*.jks
+firebase-config.txt
+.publish.cfg
+hasil-apk/
+build-error.txt

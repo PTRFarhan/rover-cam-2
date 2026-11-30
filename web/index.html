@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>RoverCam Viewer</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+</head>
+<body>
+  <div id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <img id="img" alt="">
+    <canvas id="det"></canvas>
+  </div>
+
+  <!-- kompas gaya PUBG -->
+  <div id="compassWrap"><canvas id="compass"></canvas><div id="hdgBox">---</div><div id="homeInfo"></div></div>
+
+  <div id="status">Memulai...</div>
+  <div id="batPanel" class="hidden"></div>
+  <div id="recInd" class="hidden">&#9679; REC <span id="recTime">00:00</span></div>
+  <div id="detInfo" class="hidden"></div>
+
+  <!-- minimap gaya PUBG, klik untuk memperbesar -->
+  <div id="mapBox"><div id="map"></div><div id="mapTools">
+    <button id="mapFollow" class="on" title="Ikuti rover">&#8982;</button>
+    <button id="mapLayer" title="Ganti peta">&#9638;</button>
+    <button id="mapHome" title="Jadikan posisi sekarang sebagai Home">H</button>
+    <button id="mapSize" title="Perbesar/perkecil">&#10530;</button>
+  </div><div id="noGps">Menunggu GPS rover...</div></div>
+
+  <div id="dock">
+    <button id="bPhoto">Foto</button>
+    <button id="bRec">Rekam</button>
+    <button id="bFlash">Flash</button>
+    <button id="bTalk">Bicara</button>
+    <button id="bDet">Deteksi</button>
+    <button id="bSnap" title="Simpan gambar ke perangkat ini">Tangkap</button>
+    <button id="bFs">Layar penuh</button>
+    <button id="bSet">&#9881;</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="panel" class="hidden">
+    <h3>Pengaturan viewer</h3>
+    <label>Binding phrase (harus sama dengan HP rover)<input id="sPhrase" autocomplete="off"></label>
+    <label>Mode koneksi
+      <select id="sMode">
+        <option value="auto">Auto</option>
+        <option value="local">Lokal (WiFi/hotspot)</option>
+        <option value="online">Online (internet/4G)</option>
+        <option value="bt">Bluetooth (aplikasi Android)</option>
+      </select>
+    </label>
+    <div class="row" id="btRow"><button id="sBtPick">Pilih HP rover (Bluetooth)</button><span id="sBtName"></span></div>
+    <label>IP kamera manual (opsional, contoh 192.168.43.1:8080)<input id="sHost"></label>
+    <h4>Fitur</h4>
+    <label class="sw"><input type="checkbox" id="tAdaptive"> Bitrate adaptif + tampilan latensi (diatur di rover)</label>
+    <label class="sw"><input type="checkbox" id="tBg"> Mode latar: kamera tetap jalan saat layar HP rover mati</label>
+    <label class="sw"><input type="checkbox" id="tBat"> Info baterai dan suhu HP rover</label>
+    <label class="sw"><input type="checkbox" id="tLat"> Tampilkan latensi</label>
+    <h4>Firebase dan TURN</h4>
+    <label>Config Firebase (kosongkan untuk pakai bawaan)<textarea id="sFb" rows="5" placeholder="tempel objek firebaseConfig"></textarea></label>
+    <label>TURN URL (pisah koma)<input id="sTurnUrl" placeholder="turn:host:3478"></label>
+    <label>TURN username<input id="sTurnUser"></label>
+    <label>TURN password<input id="sTurnPass" type="password"></label>
+    <div class="row"><button id="sSave" class="primary">Simpan dan muat ulang</button><button id="sClose">Tutup</button></div>
+    <p class="note" id="sInfo"></p>
+  </div>
+
+  <div id="gate" class="hidden">
+    <div class="card">
+      <h3>Masukkan binding phrase</h3>
+      <p>Phrase harus sama persis dengan yang diisi di HP rover.</p>
+      <input id="gPhrase" autocomplete="off" placeholder="contoh: 1">
+      <button id="gOk" class="primary">Sambungkan</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+name: Deploy Web Viewer
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'web/**', '.github/workflows/deploy-web.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Buat config.js dari secrets
+        env:
+          FIREBASE_WEB_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
+          TURN_URL: ${{ secrets.TURN_URL }}
+          TURN_USERNAME: ${{ secrets.TURN_USERNAME }}
+          TURN_CREDENTIAL: ${{ secrets.TURN_CREDENTIAL }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          fb = os.environ.get("FIREBASE_WEB_CONFIG", "")
+          if not fb.strip():
+              print("FIREBASE_WEB_CONFIG kosong, pakai web/config.js dari repo")
+              raise SystemExit(0)
+          ice = [{"urls": ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]}]
+          turn = [u.strip() for u in os.environ.get("TURN_URL", "").split(",") if u.strip()]
+          if turn:
+              ice.append({"urls": turn, "username": os.environ.get("TURN_USERNAME", ""),
+                          "credential": os.environ.get("TURN_CREDENTIAL", "")})
+          cfg = {"firebaseText": fb, "iceServers": ice}
+          open("web/config.js", "w").write("window.ROVER_CONFIG = " + json.dumps(cfg, indent=2) + ";\n")
+          print("config.js dibuat")
+          PY
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
