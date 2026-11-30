@@ -97,6 +97,15 @@ if errorlevel 1 (
 )
 git remote get-url origin >nul 2>&1
 if errorlevel 1 (git remote add origin "https://github.com/%FULL%.git") else (git remote set-url origin "https://github.com/%FULL%.git")
+REM Folder hasil ekstrak zip baru belum punya riwayat git: sambungkan ke riwayat repo di GitHub
+git rev-parse --verify HEAD >nul 2>&1
+if errorlevel 1 (
+  git fetch -q origin main >nul 2>&1
+  if not errorlevel 1 (
+    git reset -q --soft FETCH_HEAD
+    echo [ok] Folder ini disambungkan ke riwayat repo %FULL%
+  )
+)
 
 REM ---------- 6. Secrets dan variable ----------
 if not exist "firebase-config.txt" (
@@ -108,7 +117,7 @@ if "%EDITFB%"=="1" (
 )
 findstr /c:"apiKey" "firebase-config.txt" >nul 2>&1
 if errorlevel 1 (
-  echo [i] Config Firebase belum diisi, mode online dilewati. Isi firebase-config.txt lalu jalankan ulang file ini.
+  echo [i] firebase-config.txt kosong, config Firebase lama di GitHub tetap dipakai. Pilih menu 2 untuk menggantinya.
 ) else (
   gh secret set FIREBASE_WEB_CONFIG -R "%FULL%" < "firebase-config.txt" && echo [ok] Secret FIREBASE_WEB_CONFIG
 )
@@ -122,6 +131,9 @@ gh api -X POST "repos/%FULL%/pages" -f build_type=workflow >nul 2>&1
 gh api -X PUT "repos/%FULL%/pages" -f build_type=workflow >nul 2>&1
 
 REM ---------- 7. Commit dan push ----------
+REM catat run terakhir supaya nanti yang ditunggu benar benar run yang baru
+set "PREVID=none"
+for /f "delims=" %%i in ('gh run list -R "%FULL%" --workflow build-apk.yml -L 1 --json databaseId -q ".[0].databaseId" 2^>nul') do set "PREVID=%%i"
 git add -A
 git diff --cached --quiet
 if errorlevel 1 (
@@ -140,13 +152,19 @@ if "%NEWCOMMIT%"=="0" (
 )
 
 REM ---------- 8. Buka browser dan tunggu build ----------
-echo Menunggu GitHub Actions mulai...
-timeout /t 10 /nobreak >nul
+echo Menunggu GitHub Actions memulai build baru...
 set "RUNID="
-for /f "delims=" %%i in ('gh run list -R "%FULL%" --workflow build-apk.yml -L 1 --json databaseId -q ".[0].databaseId" 2^>nul') do set "RUNID=%%i"
+set /a TRY=0
+:WAITRUN
+timeout /t 5 /nobreak >nul
+set /a TRY+=1
+set "CUR="
+for /f "delims=" %%i in ('gh run list -R "%FULL%" --workflow build-apk.yml -L 1 --json databaseId -q ".[0].databaseId" 2^>nul') do set "CUR=%%i"
+if not "%CUR%"=="" if not "%CUR%"=="%PREVID%" set "RUNID=%CUR%"
+if "%RUNID%"=="" if %TRY% LSS 24 goto WAITRUN
 if "%RUNID%"=="" (
   start "" "https://github.com/%FULL%/actions"
-  echo Build belum terdeteksi. Pantau di browser yang sudah terbuka.
+  echo Build baru belum terdeteksi setelah 2 menit. Pantau di browser yang sudah terbuka.
   goto DONE
 )
 start "" "https://github.com/%FULL%/actions/runs/%RUNID%"

@@ -7,6 +7,6 @@ local.properties
 *.keystore
 *.jks
 firebase-config.txt
-.publish.cfg
+
 hasil-apk/
 build-error.txt
