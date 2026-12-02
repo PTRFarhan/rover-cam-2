@@ -69,6 +69,8 @@ class FrameHub : ImageAnalysis.Analyzer {
     /** Ukuran gambar tegak (setelah rotasi), dipakai untuk menggambar kotak deteksi di layar HP rover. */
     @Volatile var uprightW = 4; private set
     @Volatile var uprightH = 3; private set
+    /** Low latency: JPEG lokal dikirim setengah resolusi dan kualitas lebih rendah. */
+    @Volatile var lowLat = false
     /** Diisi RoverService saat deteksi objek ON. */
     @Volatile var detector: Detector? = null
     private var lastDet = 0L
@@ -131,8 +133,15 @@ class FrameHub : ImageAnalysis.Analyzer {
         }
         if (needHi) {
             lastHi = now
-            val r = rotateNv21(nv21, w, h, rotation)
-            hi.publish(compress(r.data, r.w, r.h, if (qualityEff > 0) qualityEff else jpegQuality))
+            val q = if (qualityEff > 0) qualityEff else jpegQuality
+            if (lowLat) {
+                val sm = downscaleNv21(nv21, w, h)
+                val r = rotateNv21(sm.data, sm.w, sm.h, rotation)
+                hi.publish(compress(r.data, r.w, r.h, minOf(q, 50)))
+            } else {
+                val r = rotateNv21(nv21, w, h, rotation)
+                hi.publish(compress(r.data, r.w, r.h, q))
+            }
         }
         if (needLo) {
             lastLo = now

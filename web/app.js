@@ -248,6 +248,10 @@ class OnlineT {
       let lastDecoded = 0;
       this.timer = setInterval(async () => {
         if (!this.pc) return;
+        this.pc.getReceivers().forEach((r) => {
+          const target = tel.lowLat ? 0 : null;
+          try { if ('jitterBufferTarget' in r) r.jitterBufferTarget = target; else if ('playoutDelayHint' in r) r.playoutDelayHint = tel.lowLat ? 0 : undefined; } catch (e) {}
+        });
         const stats = await this.pc.getStats();
         stats.forEach((r) => {
           if (r.type === 'inbound-rtp' && r.kind === 'video') {
@@ -370,7 +374,8 @@ function renderStatus() {
     if (tel.adaptive !== undefined) parts.push(`adaptif ${tel.adaptive ? 'ON' : 'OFF'}`);
     if (parts.length) l.push(parts.join(' | '));
   }
-  if (tel.lat !== undefined) l.push(`GPS ${tel.sats || 0} sat +-${Math.round(tel.acc)} m | ${((tel.spd || 0) * 3.6).toFixed(1)} km/j`);
+  if (tel.lat !== undefined) l.push(`GPS ${tel.sats || 0} sat +-${Math.round(tel.acc)} m | ${((tel.spd || 0) * 3.6).toFixed(1)} km/j | Alt ${tel.altRel !== undefined ? (tel.altRel >= 0 ? '+' : '') + tel.altRel.toFixed(1) + ' m' : '-'}`);
+  if (tel.lowLat) l.push('LOW LATENCY');
   if (!roverId) l.push('Binding phrase belum diisi');
   if (!fbConf) l.push('Firebase belum diatur: mode online nonaktif');
   if (location.protocol === 'https:' && !bridge && rover.ip) l.push(`Satu WiFi? Mode lokal: buka http://${rover.ip}:${rover.port || 8080}`);
@@ -404,6 +409,10 @@ function onTel(t) {
   for (const [id, k] of [['tDet', 'det'], ['tRecDet', 'recDet'], ['tRecHud', 'recHud'], ['tRecMic', 'recMic'], ['tMicLive', 'micLive']])
     if (document.activeElement !== $(id) && t[k] !== undefined) $(id).checked = !!t[k];
   drawRoverDets();
+  if (t.zoom !== undefined) $('zoomLbl').textContent = t.zoom.toFixed(1) + 'x';
+  $('bWide').classList.toggle('on', !!t.wide);
+  if (document.activeElement !== $('sRecQ') && t.recQ) $('sRecQ').value = t.recQ;
+  if (document.activeElement !== $('tLowLat') && t.lowLat !== undefined) $('tLowLat').checked = !!t.lowLat;
   if (t.hdg !== undefined) heading = t.hdg;
   if (t.lat !== undefined) onGps(t.lat, t.lon, t.acc);
   renderBat();
@@ -649,6 +658,33 @@ $('tBg').onchange = (e) => cmd({ c: 'bg', v: e.target.checked });
 for (const [id, k] of [['tDet', 'det'], ['tRecDet', 'recDet'], ['tRecHud', 'recHud'], ['tRecMic', 'recMic']])
   $(id).onchange = (e) => cmd({ c: k, v: e.target.checked });
 $('tMicLive').onchange = (e) => setListen(e.target.checked);
+$('tLowLat').onchange = (e) => cmd({ c: 'lowLat', v: e.target.checked });
+$('sRecQ').onchange = (e) => cmd({ c: 'recQ', v: e.target.value });
+$('sAltZero').onclick = () => cmd({ c: 'altZero' });
+
+// zoom dan lensa wide
+function zoomStep(f) {
+  const z = tel.zoom || 1, lo = tel.zmin || 1, hi = tel.zmax || 1;
+  const nz = Math.max(lo, Math.min(hi, Math.round(z * f * 10) / 10));
+  cmd({ c: 'zoom', v: nz }); $('zoomLbl').textContent = nz.toFixed(1) + 'x';
+}
+$('bZoomIn').onclick = () => zoomStep(1.25);
+$('bZoomOut').onclick = () => zoomStep(0.8);
+$('bWide').onclick = () => cmd({ c: 'wide', v: !tel.wide });
+
+// kunci rotasi: aplikasi Android lewat jembatan, browser lewat Screen Orientation API (perlu layar penuh)
+let rotLocked = false;
+if (bridge || (screen.orientation && screen.orientation.lock)) $('bRot').classList.remove('hidden');
+$('bRot').onclick = async () => {
+  rotLocked = !rotLocked;
+  try {
+    if (bridge) bridge.rotLock(rotLocked);
+    else if (rotLocked) { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); await screen.orientation.lock(screen.orientation.type); }
+    else screen.orientation.unlock();
+  } catch (e) { rotLocked = false; toast('Browser ini tidak mendukung kunci rotasi'); }
+  $('bRot').textContent = rotLocked ? 'Rotasi: KUNCI' : 'Rotasi: AUTO';
+  $('bRot').classList.toggle('on', rotLocked);
+};
 
 // ---------- panel pengaturan ----------
 function openPanel() {

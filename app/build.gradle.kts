@@ -20,6 +20,8 @@ android {
         targetSdk = 34
         versionCode = runNumber
         versionName = "1.0.$runNumber"
+        // hanya HP ARM (hampir semua HP Android). Membuang library x86 membuat APK jauh lebih kecil.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         // Cadangan: jika secret kosong, ambil config Firebase dari web/config.js
         val fbText = env("FIREBASE_WEB_CONFIG").ifBlank {

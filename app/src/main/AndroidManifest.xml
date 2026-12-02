@@ -47,11 +47,12 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".camera.CameraActivity" android:exported="false"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="fullSensor"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
         <activity android:name=".viewer.ViewerActivity" android:exported="false"
+            android:screenOrientation="fullSensor"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
         <service android:name=".camera.RoverService" android:exported="false"

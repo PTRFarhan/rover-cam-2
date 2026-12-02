@@ -37,11 +37,14 @@
     <button id="bPhoto">Foto</button>
     <button id="bRec">Rekam</button>
     <button id="bFlash">Flash</button>
+    <span class="grp"><button id="bZoomOut">&minus;</button><span id="zoomLbl">1.0x</span><button id="bZoomIn">+</button></span>
+    <button id="bWide">Wide</button>
     <button id="bTalk">Bicara</button>
     <button id="bListen">Dengar</button>
     <button id="bDet" title="Deteksi di perangkat ini (butuh internet untuk model)">Deteksi</button>
     <button id="bSnap" title="Simpan gambar ke perangkat ini">Tangkap</button>
     <button id="bFs">Layar penuh</button>
+    <button id="bRot" class="hidden">Rotasi: AUTO</button>
     <button id="bSet">&#9881;</button>
   </div>
 
@@ -66,6 +69,16 @@
     <label class="sw"><input type="checkbox" id="tBat"> Info baterai dan suhu HP rover</label>
     <label class="sw"><input type="checkbox" id="tLat"> Tampilkan latensi</label>
     <h4>HP rover</h4>
+    <label>Kualitas rekaman video di HP rover
+      <select id="sRecQ">
+        <option value="SD">SD 480p (hemat memori)</option>
+        <option value="HD">HD 720p</option>
+        <option value="FHD">Full HD 1080p</option>
+        <option value="UHD">4K (jika HP mendukung)</option>
+      </select>
+    </label>
+    <label class="sw"><input type="checkbox" id="tLowLat"> Low latency: jeda sekecil mungkin, resolusi stream diturunkan</label>
+    <div class="row"><button id="sAltZero">Reset altitude ke 0 m</button></div>
     <label class="sw"><input type="checkbox" id="tDet"> Deteksi objek di HP rover (tampil di HP rover dan viewer, tanpa internet)</label>
     <label class="sw"><input type="checkbox" id="tRecDet"> Kotak deteksi ikut di foto/video</label>
     <label class="sw"><input type="checkbox" id="tRecHud"> HUD kompas + GPS ikut di foto/video</label>

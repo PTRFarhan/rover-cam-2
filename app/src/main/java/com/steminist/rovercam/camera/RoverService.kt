@@ -141,10 +141,11 @@ class RoverService : LifecycleService(), RoverCore {
             hub.jpegQuality = prefs.jpegQuality
             hub.btFps = prefs.btFps
             hub.userRotation = prefs.rotation
+            hub.lowLat = prefs.lowLat
             net.start()
             tel.start()
             val f = ProcessCameraProvider.getInstance(this)
-            f.addListener({ provider = f.get(); bindCamera() }, ContextCompat.getMainExecutor(this))
+            f.addListener({ provider = f.get(); scanLenses(); bindCamera() }, ContextCompat.getMainExecutor(this))
             applyConfig()
             applyBg()
             mic.start()
@@ -216,7 +217,7 @@ class RoverService : LifecycleService(), RoverCore {
         imageCapture = null; videoCapture = null
         if (recMode) {
             val rec = Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
+                .setQualitySelector(QualitySelector.from(recQuality(), FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                 .build()
             videoCapture = VideoCapture.withOutput(rec).also { it.targetRotation = outRot; cases += it }
         } else {
@@ -244,7 +245,7 @@ class RoverService : LifecycleService(), RoverCore {
                 cases.forEach { g.addUseCase(it) }
                 if (usePrev) g.addUseCase(preview!!)
                 if (useFx) g.addEffect(fx!!)
-                camera = pv.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, g.build())
+                camera = pv.bindToLifecycle(this, currentSelector(), g.build())
                 overlayActive = useFx
                 break
             } catch (e: Exception) { Log.w(TAG, "bind preview=$usePrev efek=$useFx gagal", e) }
@@ -259,7 +260,57 @@ class RoverService : LifecycleService(), RoverCore {
             } catch (e: Exception) { null }
         }
         if (torch) camera?.cameraControl?.enableTorch(true)
+        if (zoomWanted > 0f) camera?.cameraControl?.setZoomRatio(zoomWanted)
     }
+
+    // ---------- lensa, zoom, kualitas rekaman ----------
+    private class Lens(val id: String, val selector: CameraSelector, val fov: Double)
+    private var lenses: List<Lens> = emptyList()
+    private var zoomWanted = 0f
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun scanLenses() {
+        val pv = provider ?: return
+        lenses = try {
+            pv.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }.mapNotNull { info ->
+                val c2 = androidx.camera.camera2.interop.Camera2CameraInfo.from(info)
+                val f = c2.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.minOrNull() ?: return@mapNotNull null
+                val sw = c2.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.width ?: return@mapNotNull null
+                Lens(c2.cameraId, info.cameraSelector, Math.toDegrees(2 * Math.atan(sw / (2.0 * f))))
+            }.sortedByDescending { it.fov }
+        } catch (e: Exception) { emptyList() }
+    }
+
+    private fun currentSelector(): CameraSelector =
+        lenses.firstOrNull { it.id == prefs.lensId }?.selector ?: CameraSelector.DEFAULT_BACK_CAMERA
+
+    private fun recQuality(): Quality = when (prefs.recQuality) {
+        "SD" -> Quality.SD; "FHD" -> Quality.FHD; "UHD" -> Quality.UHD; else -> Quality.HD
+    }
+
+    private fun setZoom(ratio: Float) {
+        val c = camera ?: return
+        val z = c.cameraInfo.zoomState.value ?: return
+        zoomWanted = ratio.coerceIn(z.minZoomRatio, z.maxZoomRatio)
+        c.cameraControl.setZoomRatio(zoomWanted)
+    }
+
+    /** Wide: pakai zoom di bawah 1x jika HP mendukung, jika tidak pindah ke lensa dengan sudut pandang terlebar. */
+    private fun setWide(on: Boolean) {
+        val z = camera?.cameraInfo?.zoomState?.value
+        if (on && z != null && z.minZoomRatio < 0.99f) { setZoom(z.minZoomRatio); tel.message("Mode wide (zoom ${"%.1f".format(z.minZoomRatio)}x)"); return }
+        if (!on && z != null && z.minZoomRatio < 0.99f && prefs.lensId.isEmpty()) { setZoom(1f); tel.message("Lensa utama"); return }
+        if (recording != null) { tel.message("Hentikan rekaman dulu sebelum ganti lensa"); return }
+        val widest = lenses.firstOrNull()
+        val target = if (on) widest?.id ?: "" else ""
+        if (on && (widest == null || lenses.size < 2)) { tel.message("HP ini tidak membuka lensa wide untuk aplikasi"); return }
+        prefs.lensId = target; zoomWanted = 0f
+        bindCamera()
+        tel.message(if (on) "Pindah ke lensa wide (${widest?.fov?.toInt()} derajat)" else "Lensa utama")
+    }
+
+    /** Dipanggil CameraActivity saat layar berputar. Saat merekam tidak di-rebind agar rekaman tidak putus. */
+    fun onRotationChanged() { if (recording == null) bindCamera() }
 
     private fun ensureEffect(): OverlayEffect {
         overlayEffect?.let { return it }
@@ -296,7 +347,7 @@ class RoverService : LifecycleService(), RoverCore {
         inv.mapRect(vis)
         val scale = vis.height() / 720f
         if (prefs.recDet && prefs.det) Overlay.drawDetections(c, RectF(0f, 0f, wu, hu), detector.fresh(), scale)
-        if (prefs.recHud) Overlay.drawHud(c, vis, hudSnap, scale)
+        if (prefs.recHud) Overlay.drawHud(c, vis, hudSnap, scale, tel.trail, tel.home)
     }
 
     private fun setTorch(on: Boolean) {
@@ -388,7 +439,7 @@ class RoverService : LifecycleService(), RoverCore {
                 val full = RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
                 val sc = bmp.height / 720f
                 if (prefs.recDet && prefs.det) Overlay.drawDetections(c, full, dets, sc)
-                if (prefs.recHud) Overlay.drawHud(c, full, hud, sc)
+                if (prefs.recHud) Overlay.drawHud(c, full, hud, sc, tel.trail, tel.home)
                 val bos = java.io.ByteArrayOutputStream()
                 bmp.compress(Bitmap.CompressFormat.JPEG, 92, bos)
                 bmp.recycle()
@@ -433,7 +484,13 @@ class RoverService : LifecycleService(), RoverCore {
         "vLocal" to (mjpeg?.viewers ?: 0), "vOnline" to (rtc?.viewers ?: 0), "vBt" to (bt?.viewers ?: 0),
         "det" to prefs.det, "detOk" to (detector.error == null), "dets" to (if (prefs.det) detector.json() else org.json.JSONArray()),
         "recDet" to prefs.recDet, "recHud" to prefs.recHud, "recMic" to prefs.recMic,
-        "micLive" to prefs.micLive, "micPerm" to micPerm()
+        "micLive" to prefs.micLive, "micPerm" to micPerm(),
+        "lowLat" to prefs.lowLat, "recQ" to prefs.recQuality,
+        "zoom" to (camera?.cameraInfo?.zoomState?.value?.zoomRatio?.toDouble() ?: 1.0),
+        "zmin" to (camera?.cameraInfo?.zoomState?.value?.minZoomRatio?.toDouble() ?: 1.0),
+        "zmax" to (camera?.cameraInfo?.zoomState?.value?.maxZoomRatio?.toDouble() ?: 1.0),
+        "wide" to (prefs.lensId.isNotEmpty() || (zoomWanted in 0.01f..0.99f)),
+        "lenses" to lenses.size
     ))
 
     override fun command(cmd: JSONObject): JSONObject? {
@@ -448,6 +505,17 @@ class RoverService : LifecycleService(), RoverCore {
                 tel.message("Adaptif ${if (v) "ON" else "OFF"}")
             }
             "bg" -> main.post { prefs.bgMode = v; applyBg(); tel.message("Mode latar ${if (v) "ON" else "OFF"}") }
+            "zoom" -> main.post { setZoom(cmd.optDouble("v", 1.0).toFloat()) }
+            "wide" -> main.post { setWide(v) }
+            "recQ" -> main.post {
+                prefs.recQuality = cmd.optString("v", "HD")
+                tel.message("Kualitas rekaman ${prefs.recQuality} (berlaku untuk rekaman berikutnya)")
+            }
+            "lowLat" -> main.post {
+                prefs.lowLat = v; hub.lowLat = v; hub.qualityEff = -1; rtc?.reapplyBitrate()
+                tel.message(if (v) "Low latency ON: resolusi stream diturunkan" else "Low latency OFF")
+            }
+            "altZero" -> main.post { tel.zeroAlt(); tel.message("Altitude di-reset ke 0 m") }
             "det" -> main.post {
                 prefs.det = v; applyDetection()
                 tel.message(if (v) "Deteksi objek di HP rover ON" else "Deteksi objek di HP rover OFF")

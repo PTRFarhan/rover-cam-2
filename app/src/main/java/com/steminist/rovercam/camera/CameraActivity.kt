@@ -77,6 +77,14 @@ class CameraActivity : AppCompatActivity() {
         detView = findViewById(R.id.detView)
         previewView.scaleType = PreviewView.ScaleType.FIT_CENTER
         findViewById<Button>(R.id.btnFeat).setOnClickListener { showFeatures() }
+        val btnRot = findViewById<Button>(R.id.btnRot)
+        fun applyRot() {
+            requestedOrientation = if (prefs.rotLock) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            btnRot.text = if (prefs.rotLock) "Rotasi: KUNCI" else "Rotasi: AUTO"
+        }
+        applyRot()
+        btnRot.setOnClickListener { prefs.rotLock = !prefs.rotLock; applyRot() }
         spNet.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             listOf("Online: Auto", "Online: WiFi saja", "Online: 4G saja"))
         loadControls()
@@ -150,15 +158,16 @@ class CameraActivity : AppCompatActivity() {
 
     /** Dialog fitur: semua bisa ON/OFF, sama seperti dari viewer. */
     private fun showFeatures() {
-        val keys = arrayOf("det", "recDet", "recHud", "recMic", "micLive")
+        val keys = arrayOf("det", "recDet", "recHud", "recMic", "micLive", "lowLat")
         val names = arrayOf(
             "Deteksi objek di HP rover",
             "Kotak deteksi ikut di foto/video",
             "HUD kompas + GPS di foto/video",
             "Mic: rekam suara di video",
-            "Mic: suara live ke viewer"
+            "Mic: suara live ke viewer",
+            "Low latency (resolusi stream diturunkan)"
         )
-        val checked = booleanArrayOf(prefs.det, prefs.recDet, prefs.recHud, prefs.recMic, prefs.micLive)
+        val checked = booleanArrayOf(prefs.det, prefs.recDet, prefs.recHud, prefs.recMic, prefs.micLive, prefs.lowLat)
         AlertDialog.Builder(this)
             .setTitle("Fitur HP rover")
             .setMultiChoiceItems(names, checked) { _, i, on ->
@@ -228,6 +237,11 @@ class CameraActivity : AppCompatActivity() {
             btnBg.text = if (prefs.bgMode) "Mode latar: ON" else "Mode latar: OFF"
             main.postDelayed(this, 1000)
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        svc?.onRotationChanged()
     }
 
     override fun onStart() {

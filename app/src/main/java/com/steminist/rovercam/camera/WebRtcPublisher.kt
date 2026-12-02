@@ -286,12 +286,18 @@ class WebRtcPublisher(
             for (sender in pc.senders) {
                 if (sender.track()?.kind() != "video") continue
                 val params = sender.parameters
-                params.degradationPreference = if (prefs.adaptive) RtpParameters.DegradationPreference.BALANCED
-                    else RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+                params.degradationPreference = when {
+                    prefs.lowLat -> RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+                    prefs.adaptive -> RtpParameters.DegradationPreference.BALANCED
+                    else -> RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+                }
                 for (enc in params.encodings) {
-                    enc.maxBitrateBps = prefs.bitrateKbps * 1000
-                    enc.minBitrateBps = if (prefs.adaptive) 100_000 else prefs.bitrateKbps * 700
+                    // low latency: resolusi dibagi 2, bitrate dibatasi, frame rate diutamakan
+                    val kbps = if (prefs.lowLat) minOf(prefs.bitrateKbps, 600) else prefs.bitrateKbps
+                    enc.maxBitrateBps = kbps * 1000
+                    enc.minBitrateBps = if (prefs.adaptive || prefs.lowLat) 100_000 else kbps * 700
                     enc.maxFramerate = prefs.fps
+                    enc.scaleResolutionDownBy = if (prefs.lowLat) 2.0 else 1.0
                 }
                 sender.setParameters(params)
             }
