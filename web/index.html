@@ -15,6 +15,7 @@
     <img id="img" alt="">
     <canvas id="det"></canvas>
   </div>
+  <audio id="roverAudio" autoplay playsinline></audio>
 
   <!-- kompas gaya PUBG -->
   <div id="compassWrap"><canvas id="compass"></canvas><div id="hdgBox">---</div><div id="homeInfo"></div></div>
@@ -37,7 +38,8 @@
     <button id="bRec">Rekam</button>
     <button id="bFlash">Flash</button>
     <button id="bTalk">Bicara</button>
-    <button id="bDet">Deteksi</button>
+    <button id="bListen">Dengar</button>
+    <button id="bDet" title="Deteksi di perangkat ini (butuh internet untuk model)">Deteksi</button>
     <button id="bSnap" title="Simpan gambar ke perangkat ini">Tangkap</button>
     <button id="bFs">Layar penuh</button>
     <button id="bSet">&#9881;</button>
@@ -63,6 +65,12 @@
     <label class="sw"><input type="checkbox" id="tBg"> Mode latar: kamera tetap jalan saat layar HP rover mati</label>
     <label class="sw"><input type="checkbox" id="tBat"> Info baterai dan suhu HP rover</label>
     <label class="sw"><input type="checkbox" id="tLat"> Tampilkan latensi</label>
+    <h4>HP rover</h4>
+    <label class="sw"><input type="checkbox" id="tDet"> Deteksi objek di HP rover (tampil di HP rover dan viewer, tanpa internet)</label>
+    <label class="sw"><input type="checkbox" id="tRecDet"> Kotak deteksi ikut di foto/video</label>
+    <label class="sw"><input type="checkbox" id="tRecHud"> HUD kompas + GPS ikut di foto/video</label>
+    <label class="sw"><input type="checkbox" id="tRecMic"> Rekam suara di video</label>
+    <label class="sw"><input type="checkbox" id="tMicLive"> Mic live: dengar suara sekitar rover (sama dengan tombol Dengar)</label>
     <h4>Firebase dan TURN</h4>
     <label>Config Firebase (kosongkan untuk pakai bawaan)<textarea id="sFb" rows="5" placeholder="tempel objek firebaseConfig"></textarea></label>
     <label>TURN URL (pisah koma)<input id="sTurnUrl" placeholder="turn:host:3478"></label>

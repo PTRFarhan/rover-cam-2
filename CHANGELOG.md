@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.0
+* Deteksi objek berjalan di HP rover (MediaPipe EfficientDet-Lite0), tampil di layar HP rover dan viewer tanpa internet
+* Kotak deteksi dan HUD (kompas, GPS, kecepatan, waktu) bisa ditempel ke foto dan video, masing masing ON/OFF
+* Mic HP rover: rekam suara di video (ON/OFF) dan dengar suara sekitar rover secara live dari viewer (ON/OFF)
+* Tombol **Fitur** di layar HP rover dan saklar baru di pengaturan viewer
+
 ## v2.0.0
 * Kompas gaya PUBG dan minimap GPS dari sensor HP rover (jejak rute, titik Home, jarak ke Home)
 * Rekam video, foto, dan flash dari viewer

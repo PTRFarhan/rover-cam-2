@@ -45,7 +45,7 @@ function parseFb(t) {
 }
 
 // ---------- elemen ----------
-const video = $('video'), img = $('img'), statusEl = $('status');
+const video = $('video'), img = $('img'), statusEl = $('status'), roverAudio = $('roverAudio');
 let toastT = 0;
 function toast(msg, ms = 2500) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 
@@ -149,7 +149,48 @@ class LocalT {
     if (this.ac) this.ac.close().catch(() => {});
     this.mic = null; this.ac = null;
   }
-  stop() { this.talkStop(); clearInterval(this.timer); img.removeAttribute('src'); img.style.display = 'none'; }
+  async listenStart() {
+    this.listenStop();
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    await ac.resume();
+    const ctrl = new AbortController();
+    this.lac = ac; this.lctrl = ctrl;
+    let r = null;
+    for (let i = 0; i < 3 && !r; i++) {   // rover butuh sesaat untuk menyalakan mic
+      const res = await fetch(`${this.base}/listen?${this.k}`, { signal: ctrl.signal, cache: 'no-store' });
+      if (res.ok) r = res; else await new Promise((ok) => setTimeout(ok, 600));
+    }
+    if (!r) throw new Error('Mic live di HP rover mati atau izin mikrofon belum diberikan');
+    const reader = r.body.getReader();
+    let next = 0, carry = null;
+    (async () => {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done || this.lac !== ac) break;
+          let bytes = value;
+          if (carry) { const m = new Uint8Array(carry.length + bytes.length); m.set(carry); m.set(bytes, carry.length); bytes = m; carry = null; }
+          const even = bytes.length - (bytes.length % 2);
+          if (even < bytes.length) carry = bytes.slice(even);
+          const n = even / 2;
+          if (!n) continue;
+          const dv = new DataView(bytes.buffer, bytes.byteOffset, even);
+          const buf = ac.createBuffer(1, n, 16000), ch = buf.getChannelData(0);
+          for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+          const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
+          const now = ac.currentTime;
+          if (next < now + 0.05 || next > now + 0.6) next = now + 0.08;   // jaga jeda tetap kecil
+          src.start(next); next += buf.duration;
+        }
+      } catch (e) { /* dihentikan */ }
+    })();
+  }
+  listenStop() {
+    if (this.lctrl) this.lctrl.abort();
+    if (this.lac) this.lac.close().catch(() => {});
+    this.lac = null; this.lctrl = null;
+  }
+  stop() { this.talkStop(); this.listenStop(); clearInterval(this.timer); img.removeAttribute('src'); img.style.display = 'none'; }
 }
 
 // ---------- transport ONLINE (WebRTC) ----------
@@ -166,10 +207,13 @@ class OnlineT {
       const pc = new RTCPeerConnection({ iceServers });
       this.pc = pc;
       pc.addTransceiver('video', { direction: 'recvonly' });
-      this.audioTr = pc.addTransceiver('audio', { direction: 'sendonly' });
+      this.audioTr = pc.addTransceiver('audio', { direction: 'sendrecv' });
       this.dc = pc.createDataChannel('ctl');
       this.dc.onmessage = (e) => { try { onMsg(JSON.parse(e.data)); } catch (x) {} };
-      pc.ontrack = (e) => { if (e.track.kind === 'video') { video.srcObject = e.streams[0] || new MediaStream([e.track]); video.play().catch(() => {}); } };
+      pc.ontrack = (e) => {
+        if (e.track.kind === 'video') { video.srcObject = e.streams[0] || new MediaStream([e.track]); video.play().catch(() => {}); }
+        else if (e.track.kind === 'audio') { roverAudio.srcObject = new MediaStream([e.track]); roverAudio.muted = !listenOn; if (listenOn) roverAudio.play().catch(() => {}); }
+      };
       pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') fail(this, 'WebRTC gagal tersambung (di 4G biasanya perlu TURN)'); };
       let offerWritten = false, remoteSet = false;
       const localPending = [], remotePending = [];
@@ -215,6 +259,8 @@ class OnlineT {
     } catch (e) { fail(this, e.message); }
   }
   cmd(o) { if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify(o)); }
+  async listenStart() { roverAudio.muted = false; roverAudio.play().catch(() => {}); }
+  listenStop() { roverAudio.muted = true; }
   async talkStart() {
     this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     await this.audioTr.sender.replaceTrack(this.mic.getAudioTracks()[0]);
@@ -233,6 +279,7 @@ class OnlineT {
     if (this.pc) this.pc.close();
     this.pc = null; onlineFps = null;
     video.srcObject = null; video.style.display = 'none';
+    roverAudio.srcObject = null;
   }
 }
 
@@ -253,6 +300,8 @@ class BtT {
   }
   cmd(o) { bridge.btSend(JSON.stringify(o)); }
   async talkStart() { throw new Error('Kirim suara tidak tersedia lewat Bluetooth'); }
+  async listenStart() { throw new Error('Dengar suara rover tidak tersedia lewat Bluetooth'); }
+  listenStop() {}
   talkStop() {}
   stop() { bridge.btDisconnect(); img.removeAttribute('src'); img.style.display = 'none'; }
 }
@@ -272,6 +321,7 @@ function startMode(m) {
   active = t; activeMode = m; since = Date.now(); gotFirst = false; rtt = null;
   t.start();
   if (talkOn) startTalk();
+  if (listenOn) setTimeout(startListen, 1500);
   return true;
 }
 function stopActive() { if (active) active.stop(); active = null; activeMode = null; gotFirst = false; }
@@ -351,6 +401,9 @@ function onTel(t) {
   $('bFlash').classList.toggle('on', !!t.flash);
   if (document.activeElement !== $('tAdaptive')) $('tAdaptive').checked = !!t.adaptive;
   if (document.activeElement !== $('tBg')) $('tBg').checked = !!t.bg;
+  for (const [id, k] of [['tDet', 'det'], ['tRecDet', 'recDet'], ['tRecHud', 'recHud'], ['tRecMic', 'recMic'], ['tMicLive', 'micLive']])
+    if (document.activeElement !== $(id) && t[k] !== undefined) $(id).checked = !!t[k];
+  drawRoverDets();
   if (t.hdg !== undefined) heading = t.hdg;
   if (t.lat !== undefined) onGps(t.lat, t.lon, t.acc);
   renderBat();
@@ -518,6 +571,51 @@ async function detLoop() {
   setTimeout(detLoop, 200);
 }
 
+// kotak deteksi dari HP rover (jalan walau tanpa internet). Dipakai saat deteksi di viewer OFF.
+function drawRoverDets() {
+  if (detOn) return;
+  const list = (tel.det && tel.dets) ? tel.dets : [];
+  const src = video.style.display === 'block' ? video : img;
+  const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight;
+  const dpr = window.devicePixelRatio || 1;
+  const W = detCv.clientWidth * dpr, H = detCv.clientHeight * dpr;
+  if (detCv.width !== W || detCv.height !== H) { detCv.width = W; detCv.height = H; }
+  dcx.clearRect(0, 0, W, H);
+  if (!list.length || !sw) { if (!detOn) $('detInfo').classList.add('hidden'); return; }
+  const sc = Math.min(W / sw, H / sh), ox = (W - sw * sc) / 2, oy = (H - sh * sc) / 2;
+  dcx.lineWidth = 2 * dpr; dcx.font = `600 ${13 * dpr}px system-ui`; dcx.textBaseline = 'bottom';
+  let people = 0;
+  for (const d of list) {
+    const isP = d.l === 'orang'; if (isP) people++;
+    const x = ox + d.x * sw * sc, y = oy + d.y * sh * sc, w = d.w * sw * sc, h = d.h * sh * sc;
+    dcx.strokeStyle = isP ? '#ff3b3b' : '#ffd54f';
+    dcx.strokeRect(x, y, w, h);
+    const t = `${d.l} ${d.s}%`, tw = dcx.measureText(t).width + 6 * dpr;
+    dcx.fillStyle = dcx.strokeStyle; dcx.fillRect(x, y - 17 * dpr, tw, 17 * dpr);
+    dcx.fillStyle = '#000'; dcx.fillText(t, x + 3 * dpr, y - 2 * dpr);
+  }
+  $('detInfo').classList.remove('hidden');
+  $('detInfo').textContent = `Deteksi HP rover | Orang: ${people} | Objek lain: ${list.length - people}`;
+}
+
+// ---------- dengar suara rover ----------
+let listenOn = false;
+async function startListen() {
+  if (!active) return;
+  try { await active.listenStart(); toast('Mendengarkan suara sekitar rover'); }
+  catch (e) { listenOn = false; renderListen(); toast(e.message, 5000); }
+}
+function renderListen() { $('bListen').classList.toggle('on', listenOn); $('bListen').textContent = listenOn ? 'Dengar ON' : 'Dengar'; }
+function setListen(on) {
+  listenOn = on; renderListen();
+  cmd({ c: 'micLive', v: on });
+  if (on) {
+    if (tel.micPerm === false) toast('Izin mikrofon HP rover belum diberikan', 5000);
+    setTimeout(startListen, 500);
+  } else if (active) active.listenStop();
+}
+$('bListen').onclick = () => setListen(!listenOn);
+
 // ---------- kirim suara ----------
 let talkOn = false;
 async function startTalk() {
@@ -548,6 +646,9 @@ $('bSnap').onclick = () => {
 };
 $('tAdaptive').onchange = (e) => cmd({ c: 'adaptive', v: e.target.checked });
 $('tBg').onchange = (e) => cmd({ c: 'bg', v: e.target.checked });
+for (const [id, k] of [['tDet', 'det'], ['tRecDet', 'recDet'], ['tRecHud', 'recHud'], ['tRecMic', 'recMic']])
+  $(id).onchange = (e) => cmd({ c: k, v: e.target.checked });
+$('tMicLive').onchange = (e) => setListen(e.target.checked);
 
 // ---------- panel pengaturan ----------
 function openPanel() {

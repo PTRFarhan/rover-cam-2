@@ -32,6 +32,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import com.steminist.rovercam.R
 import com.steminist.rovercam.common.Prefs
+import org.json.JSONObject
 
 /** Layar HP rover: preview, status, dan tombol. Kamera sendiri berjalan di RoverService. */
 class CameraActivity : AppCompatActivity() {
@@ -50,6 +51,7 @@ class CameraActivity : AppCompatActivity() {
     private lateinit var cbBt: CheckBox
     private lateinit var spNet: Spinner
     private lateinit var btnBg: Button
+    private lateinit var detView: DetectionView
     private val netValues = listOf(Prefs.NET_AUTO, Prefs.NET_WIFI, Prefs.NET_CELL)
 
     private val conn = object : ServiceConnection {
@@ -72,6 +74,9 @@ class CameraActivity : AppCompatActivity() {
         cbBt = findViewById(R.id.cbBt)
         spNet = findViewById(R.id.spNet)
         btnBg = findViewById(R.id.btnBg)
+        detView = findViewById(R.id.detView)
+        previewView.scaleType = PreviewView.ScaleType.FIT_CENTER
+        findViewById<Button>(R.id.btnFeat).setOnClickListener { showFeatures() }
         spNet.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             listOf("Online: Auto", "Online: WiFi saja", "Online: 4G saja"))
         loadControls()
@@ -106,7 +111,7 @@ class CameraActivity : AppCompatActivity() {
         }
 
         val need = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION)
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 31) need += Manifest.permission.BLUETOOTH_CONNECT
         if (Build.VERSION.SDK_INT >= 33) need += Manifest.permission.POST_NOTIFICATIONS
         if (Build.VERSION.SDK_INT <= 28) need += Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -130,6 +135,37 @@ class CameraActivity : AppCompatActivity() {
         ContextCompat.startForegroundService(this, Intent(this, RoverService::class.java))
         bindService(Intent(this, RoverService::class.java), conn, Context.BIND_AUTO_CREATE)
         main.post(tick)
+        main.post(detTick)
+    }
+
+    /** Kotak deteksi di layar HP rover, diperbarui 5x per detik. */
+    private val detTick = object : Runnable {
+        override fun run() {
+            val s = svc
+            if (s != null && prefs.det && previewOn) detView.update(s.detector.fresh(), s.hub.uprightW, s.hub.uprightH)
+            else detView.update(emptyList(), 0, 0)
+            main.postDelayed(this, 200)
+        }
+    }
+
+    /** Dialog fitur: semua bisa ON/OFF, sama seperti dari viewer. */
+    private fun showFeatures() {
+        val keys = arrayOf("det", "recDet", "recHud", "recMic", "micLive")
+        val names = arrayOf(
+            "Deteksi objek di HP rover",
+            "Kotak deteksi ikut di foto/video",
+            "HUD kompas + GPS di foto/video",
+            "Mic: rekam suara di video",
+            "Mic: suara live ke viewer"
+        )
+        val checked = booleanArrayOf(prefs.det, prefs.recDet, prefs.recHud, prefs.recMic, prefs.micLive)
+        AlertDialog.Builder(this)
+            .setTitle("Fitur HP rover")
+            .setMultiChoiceItems(names, checked) { _, i, on ->
+                svc?.command(JSONObject().put("c", keys[i]).put("v", on))
+            }
+            .setPositiveButton("Tutup", null)
+            .show()
     }
 
     /** Dialog binding phrase. Viewer harus memakai phrase yang sama persis. */

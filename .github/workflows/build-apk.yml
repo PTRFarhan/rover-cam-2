@@ -36,6 +36,14 @@ jobs:
             echo "Keystore debug dipasang"
           fi
 
+      - name: Unduh model deteksi objek
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL --retry 3 -o app/src/main/assets/efficientdet_lite0.tflite \
+            https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0/resolve/main/efficientdet_lite0_int8.tflite \
+            || echo "Model gagal diunduh, deteksi di HP rover akan nonaktif"
+          ls -la app/src/main/assets || true
+
       - name: Build APK
         env:
           FIREBASE_WEB_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}

@@ -46,18 +46,22 @@ android {
 
     // Web viewer (folder /web) ikut dikemas sebagai asset, lalu disajikan oleh HP kamera di http://IP:8080
     sourceSets["main"].assets.srcDir("../web")
+    androidResources { noCompress += "tflite" }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
 
-    val camerax = "1.3.4"
+    val camerax = "1.4.1"
     implementation("androidx.camera:camera-core:$camerax")
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.camera:camera-video:$camerax")
+    implementation("androidx.camera:camera-effects:$camerax")
+    // deteksi objek di HP rover (model efficientdet_lite0.tflite diunduh saat build di GitHub Actions)
+    implementation("com.google.mediapipe:tasks-vision:0.10.21")
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
     implementation("androidx.webkit:webkit:1.12.1")
 

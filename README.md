@@ -31,7 +31,9 @@ Streaming lewat WiFi, 4G, atau Bluetooth dengan pindah jalur otomatis, lengkap d
 | 📶 | **Bitrate adaptif + latensi** | Kualitas menyesuaikan sinyal, RTT tampil di layar |
 | 🌙 | **Mode latar** | Kamera tetap jalan saat layar HP rover mati |
 | 🔋 | **Baterai dan suhu** | Peringatan saat baterai rendah atau HP terlalu panas |
-| 🧍 | **Deteksi objek** | Menandai orang dan objek (TensorFlow.js COCO-SSD). Hanya deteksi, tidak mengontrol rover |
+| 🧍 | **Deteksi objek** | Di HP rover (MediaPipe EfficientDet-Lite0, tanpa internet) tampil di layar rover dan viewer, atau di viewer (TensorFlow.js). Hanya deteksi, tidak mengontrol rover |
+| 🖼️ | **HUD di foto dan video** | Kompas, koordinat GPS, kecepatan, waktu, dan kotak deteksi ditempel langsung ke hasil foto/video. Bisa ON/OFF |
+| 🎧 | **Dengar suara rover** | Mic HP rover live ke viewer (online dan lokal), plus pilihan rekam suara di video |
 | 🎙️ | **Kirim suara** | Bicara dari viewer, keluar di speaker HP rover |
 | 🔐 | **Binding phrase** | Seperti ExpressLRS: hanya viewer dengan phrase yang sama yang bisa tersambung |
 

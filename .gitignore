@@ -10,3 +10,4 @@ firebase-config.txt
 
 hasil-apk/
 build-error.txt
+app/src/main/assets/*.tflite

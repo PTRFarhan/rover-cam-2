@@ -66,6 +66,12 @@ class FrameHub : ImageAnalysis.Analyzer {
     @Volatile var frameW = 0; private set
     @Volatile var frameH = 0; private set
     @Volatile var cameraFps = 0f; private set
+    /** Ukuran gambar tegak (setelah rotasi), dipakai untuk menggambar kotak deteksi di layar HP rover. */
+    @Volatile var uprightW = 4; private set
+    @Volatile var uprightH = 3; private set
+    /** Diisi RoverService saat deteksi objek ON. */
+    @Volatile var detector: Detector? = null
+    private var lastDet = 0L
 
     private val rtcLock = Any()
     private var rtcObserver: CapturerObserver? = null
@@ -104,13 +110,25 @@ class FrameHub : ImageAnalysis.Analyzer {
             }
         }
 
+        if (rotation % 180 == 0) { uprightW = image.width; uprightH = image.height }
+        else { uprightW = image.height; uprightH = image.width }
+
+        val det = detector
+        val needDet = det != null && det.ready && due(now, lastDet, 4)
         val needHi = hi.clients.get() > 0 && due(now, lastHi, targetFps)
         val needLo = lo.clients.get() > 0 && due(now, lastLo, btFps)
-        if (!needHi && !needLo) return
+        if (!needHi && !needLo && !needDet) return
 
         val w = image.width and 1.inv()
         val h = image.height and 1.inv()
         val nv21 = toNv21(image, w, h)
+        if (needDet && det != null) {
+            lastDet = now
+            var small = downscaleNv21(nv21, w, h)
+            if (small.w > 480) small = downscaleNv21(small.data, small.w, small.h)
+            val r = rotateNv21(small.data, small.w, small.h, rotation)
+            det.submit(r.data, r.w, r.h)
+        }
         if (needHi) {
             lastHi = now
             val r = rotateNv21(nv21, w, h, rotation)
