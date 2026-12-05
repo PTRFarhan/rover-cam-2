@@ -75,19 +75,6 @@ class WebRtcPublisher(
         var vcListener: ChildEventListener? = null
         var disconnectedAt = 0L
         @Volatile var dc: DataChannel? = null
-        var audioSender: org.webrtc.RtpSender? = null
-    }
-
-    // ---------- mic live rover ke viewer ----------
-    private var audioSource: org.webrtc.AudioSource? = null
-    private var audioTrack: org.webrtc.AudioTrack? = null
-
-    /** Nyalakan/matikan suara rover ke semua penonton tanpa negosiasi ulang. */
-    fun setMicLive(on: Boolean) {
-        val t = audioTrack ?: return
-        peers.values.forEach { p ->
-            try { p.audioSender?.setTrack(if (on) t else null, false) } catch (_: Exception) {}
-        }
     }
 
     fun start() {
@@ -119,11 +106,6 @@ class WebRtcPublisher(
         track = f.createVideoTrack("rover-video", src)
         src.capturerObserver.onCapturerStarted(true)
         hub.setRtc(src.capturerObserver)
-        if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            val asrc = f.createAudioSource(MediaConstraints()); audioSource = asrc
-            audioTrack = f.createAudioTrack("rover-audio", asrc)
-        }
 
         if (prefs.roverId.isEmpty()) { state = "binding phrase belum diisi"; return }
         val app = Fb.app(ctx, prefs)
@@ -258,11 +240,6 @@ class WebRtcPublisher(
                 peer.pending.clear()
             }
             pc.addTrack(tr, listOf("rover"))
-            audioTrack?.let { at ->
-                val snd = pc.addTrack(at, listOf("rover"))
-                peer.audioSender = snd
-                if (!prefs.micLive) try { snd?.setTrack(null, false) } catch (_: Exception) {}
-            }
             pc.createAnswer(SdpAdapter(onCreate = { ans ->
                 pc.setLocalDescription(SdpAdapter(onSet = {
                     ref.child("answer").setValue(mapOf("type" to "answer", "sdp" to ans.description))
@@ -286,18 +263,12 @@ class WebRtcPublisher(
             for (sender in pc.senders) {
                 if (sender.track()?.kind() != "video") continue
                 val params = sender.parameters
-                params.degradationPreference = when {
-                    prefs.lowLat -> RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
-                    prefs.adaptive -> RtpParameters.DegradationPreference.BALANCED
-                    else -> RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
-                }
+                params.degradationPreference = if (prefs.adaptive) RtpParameters.DegradationPreference.BALANCED
+                    else RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
                 for (enc in params.encodings) {
-                    // low latency: resolusi dibagi 2, bitrate dibatasi, frame rate diutamakan
-                    val kbps = if (prefs.lowLat) minOf(prefs.bitrateKbps, 600) else prefs.bitrateKbps
-                    enc.maxBitrateBps = kbps * 1000
-                    enc.minBitrateBps = if (prefs.adaptive || prefs.lowLat) 100_000 else kbps * 700
+                    enc.maxBitrateBps = prefs.bitrateKbps * 1000
+                    enc.minBitrateBps = if (prefs.adaptive) 100_000 else prefs.bitrateKbps * 700
                     enc.maxFramerate = prefs.fps
-                    enc.scaleResolutionDownBy = if (prefs.lowLat) 2.0 else 1.0
                 }
                 sender.setParameters(params)
             }
@@ -344,13 +315,11 @@ class WebRtcPublisher(
             source?.capturerObserver?.onCapturerStopped()
             track?.dispose()
             source?.dispose()
-            audioTrack?.dispose()
-            audioSource?.dispose()
             factory?.dispose()
             audioModule?.release()
             egl?.release()
         } catch (e: Exception) { Log.w(TAG, "stop", e) }
-        track = null; source = null; factory = null; egl = null; audioTrack = null; audioSource = null
+        track = null; source = null; factory = null; egl = null
         state = "mati"
     }
 

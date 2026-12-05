@@ -45,14 +45,6 @@ class Telemetry(private val ctx: Context) : SensorEventListener, LocationListene
     private val rot = FloatArray(9)
     private var gnssCb: Any? = null
 
-    // altitude relatif: 0 m saat aplikasi dinyalakan (atau saat di-reset)
-    @Volatile private var alt0: Double? = null
-    fun zeroAlt() { alt0 = loc?.takeIf { it.hasAltitude() }?.altitude }
-
-    // jejak untuk radar mini di HUD foto/video
-    val trail = java.util.concurrent.ConcurrentLinkedDeque<DoubleArray>()
-    @Volatile var home: DoubleArray? = null; private set
-
     // pesan singkat untuk viewer, misalnya "Foto tersimpan"
     @Volatile private var msgId = 0
     @Volatile private var msgText = ""
@@ -100,13 +92,6 @@ class Telemetry(private val ctx: Context) : SensorEventListener, LocationListene
         if (cur != null && l.provider == LocationManager.NETWORK_PROVIDER &&
             cur.provider == LocationManager.GPS_PROVIDER && l.time - cur.time < 10_000) return
         loc = l
-        if (alt0 == null && l.hasAltitude() && l.provider == LocationManager.GPS_PROVIDER) alt0 = l.altitude
-        if (home == null && l.accuracy < 30) home = doubleArrayOf(l.latitude, l.longitude)
-        val last = trail.peekLast()
-        val moved = if (last == null) Float.MAX_VALUE else {
-            val r = FloatArray(1); Location.distanceBetween(last[0], last[1], l.latitude, l.longitude, r); r[0]
-        }
-        if (moved > 1.5f) { trail.addLast(doubleArrayOf(l.latitude, l.longitude)); while (trail.size > 400) trail.pollFirst() }
         declination = GeomagneticField(l.latitude.toFloat(), l.longitude.toFloat(), l.altitude.toFloat(), l.time).declination
     }
     @Deprecated("deprecated di API 29")
@@ -136,7 +121,6 @@ class Telemetry(private val ctx: Context) : SensorEventListener, LocationListene
         loc?.let { l ->
             o.put("lat", l.latitude); o.put("lon", l.longitude)
             o.put("acc", l.accuracy.toDouble()); o.put("alt", l.altitude)
-            alt0?.let { a0 -> o.put("altRel", Math.round((l.altitude - a0) * 10) / 10.0) }
             o.put("spd", l.speed.toDouble())
             if (l.hasBearing()) o.put("brg", l.bearing.toDouble())
             o.put("gpsAge", (System.currentTimeMillis() - l.time) / 1000)

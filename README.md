@@ -27,15 +27,11 @@ Streaming lewat WiFi, 4G, atau Bluetooth dengan pindah jalur otomatis, lengkap d
 | 🧭 | **Kompas gaya PUBG** | Strip arah di atas layar dari sensor HP rover, lengkap dengan penanda arah Home |
 | 🗺️ | **Minimap GPS** | Panah arah rover, jejak rute, titik Home, jarak ke Home. Peta satelit, gelap, atau OSM |
 | 🎥 | **Rekam dan foto jarak jauh** | Disimpan di HP rover (`Movies/RoverCam`, `Pictures/RoverCam`) |
-| 🔦 | **Flash, zoom, lensa wide** | Kontrol kamera HP rover dari viewer, termasuk kualitas rekaman SD sampai 4K |
-| ⚡ | **Mode low latency** | Resolusi stream diturunkan supaya jeda sekecil mungkin |
-| 🔄 | **Rotasi otomatis + kunci** | Di HP rover dan viewer |
+| 🔦 | **Flash** | Nyalakan senter HP rover dari viewer |
 | 📶 | **Bitrate adaptif + latensi** | Kualitas menyesuaikan sinyal, RTT tampil di layar |
 | 🌙 | **Mode latar** | Kamera tetap jalan saat layar HP rover mati |
 | 🔋 | **Baterai dan suhu** | Peringatan saat baterai rendah atau HP terlalu panas |
-| 🧍 | **Deteksi objek** | Di HP rover (MediaPipe EfficientDet-Lite0, tanpa internet) tampil di layar rover dan viewer, atau di viewer (TensorFlow.js). Hanya deteksi, tidak mengontrol rover |
-| 🖼️ | **HUD di foto dan video** | Kompas, kotak data GPS, radar mini (jejak rute dan Home), altitude relatif, waktu, dan kotak deteksi ditempel langsung ke hasil foto/video. Bisa ON/OFF |
-| 🎧 | **Dengar suara rover** | Mic HP rover live ke viewer (online dan lokal), plus pilihan rekam suara di video |
+| 🧍 | **Deteksi objek** | Menandai orang dan objek (TensorFlow.js COCO-SSD). Hanya deteksi, tidak mengontrol rover |
 | 🎙️ | **Kirim suara** | Bicara dari viewer, keluar di speaker HP rover |
 | 🔐 | **Binding phrase** | Seperti ExpressLRS: hanya viewer dengan phrase yang sama yang bisa tersambung |
 

@@ -28,17 +28,6 @@ class Prefs(ctx: Context) {
 
     var adaptive: Boolean get() = b("adaptive", true); set(v) = put("adaptive", v)
     var bgMode: Boolean get() = b("bgMode", false); set(v) = put("bgMode", v)
-
-    // fitur HP rover
-    var det: Boolean get() = b("det", false); set(v) = put("det", v)              // deteksi objek di HP rover
-    var recDet: Boolean get() = b("recDet", true); set(v) = put("recDet", v)       // kotak deteksi ikut di foto/video
-    var recHud: Boolean get() = b("recHud", true); set(v) = put("recHud", v)       // kompas + GPS ikut di foto/video
-    var recMic: Boolean get() = b("recMic", true); set(v) = put("recMic", v)       // suara direkam di video
-    var micLive: Boolean get() = b("micLive", false); set(v) = put("micLive", v)   // suara rover dikirim live ke viewer
-    var lowLat: Boolean get() = b("lowLat", false); set(v) = put("lowLat", v)      // low latency: resolusi stream diturunkan
-    var recQuality: String get() = s("recQ", "HD"); set(v) = put("recQ", v)       // SD / HD / FHD / UHD untuk rekaman
-    var lensId: String get() = s("lensId", ""); set(v) = put("lensId", v)         // kosong = kamera belakang bawaan
-    var rotLock: Boolean get() = b("rotLock", false); set(v) = put("rotLock", v)  // kunci rotasi layar HP rover
     var firebaseConfig: String get() = s("firebase", ""); set(v) = put("firebase", v)
     var turnUrl: String get() = s("turnUrl", ""); set(v) = put("turnUrl", v.trim())
     var turnUser: String get() = s("turnUser", ""); set(v) = put("turnUser", v.trim())

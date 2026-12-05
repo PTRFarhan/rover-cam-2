@@ -198,11 +198,5 @@ class ViewerActivity : AppCompatActivity() {
         @JavascriptInterface fun btConnect(addr: String, id: String) { main.post { this@ViewerActivity.btConnect(addr, id) } }
         @JavascriptInterface fun btDisconnect() { main.post { btClose() } }
         @JavascriptInterface fun btSend(json: String) { thread(isDaemon = true) { btWrite(json) } }
-        @JavascriptInterface fun rotLock(on: Boolean) {
-            main.post {
-                requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
-                    else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-            }
-        }
     }
 }

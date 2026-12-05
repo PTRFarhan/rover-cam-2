@@ -6,9 +6,6 @@
     <androidx.camera.view.PreviewView android:id="@+id/preview"
         android:layout_width="match_parent" android:layout_height="match_parent" />
 
-    <com.steminist.rovercam.camera.DetectionView android:id="@+id/detView"
-        android:layout_width="match_parent" android:layout_height="match_parent" />
-
     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:orientation="vertical" android:background="#99000000" android:padding="8dp">
 
@@ -16,7 +13,6 @@
             android:layout_height="wrap_content" android:textColor="#FFFFFF"
             android:textSize="12sp" android:fontFamily="monospace" />
 
-        <HorizontalScrollView android:layout_width="wrap_content" android:layout_height="wrap_content">
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical">
             <Switch android:id="@+id/swAuto" android:layout_width="wrap_content"
@@ -30,26 +26,19 @@
             <Spinner android:id="@+id/spNet" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:background="#DDDDDD" />
         </LinearLayout>
-        </HorizontalScrollView>
 
-        <HorizontalScrollView android:layout_width="wrap_content" android:layout_height="wrap_content">
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:orientation="horizontal">
             <Button android:id="@+id/btnPreview" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="Preview: ON" android:textSize="11sp" />
             <Button android:id="@+id/btnDim" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="Redup" android:textSize="11sp" />
-            <Button android:id="@+id/btnFeat" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Fitur" android:textSize="11sp" />
             <Button android:id="@+id/btnBind" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="Binding" android:textSize="11sp" />
             <Button android:id="@+id/btnBg" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="Mode latar: OFF" android:textSize="11sp" />
             <Button android:id="@+id/btnStop" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="Stop" android:textSize="11sp" />
-            <Button android:id="@+id/btnRot" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Rotasi: AUTO" android:textSize="11sp" />
         </LinearLayout>
-        </HorizontalScrollView>
     </LinearLayout>
 </FrameLayout>

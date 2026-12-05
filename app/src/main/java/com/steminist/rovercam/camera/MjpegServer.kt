@@ -26,7 +26,6 @@ import kotlin.concurrent.thread
  *   /telemetry?k=     JSON GPS, kompas, baterai, suhu, status rekam
  *   /cmd?k=&j=        perintah JSON (flash, rekam, foto, dll)
  *   POST /talk?k=     PCM 16 bit mono 16 kHz dari viewer
- *   /listen?k=        suara mic HP rover live (PCM 16 bit mono 16 kHz)
  */
 class MjpegServer(
     private val ctx: Context,
@@ -34,9 +33,7 @@ class MjpegServer(
     private val hub: FrameHub,
     private val core: RoverCore,
     private val configJs: () -> String,
-    private val adaptive: () -> Boolean,
-    private val mic: MicStreamer? = null,
-    private val micLive: () -> Boolean = { false }
+    private val adaptive: () -> Boolean
 ) {
     @Volatile private var running = false
     private var server: ServerSocket? = null
@@ -96,8 +93,7 @@ class MjpegServer(
                     "/config.js" -> { respond(out, 200, "application/javascript; charset=utf-8", configJs().toByteArray()); return }
                 }
                 if (!path.startsWith("/stream") && !path.startsWith("/snapshot") && !path.startsWith("/status") &&
-                    !path.startsWith("/telemetry") && !path.startsWith("/cmd") && !path.startsWith("/talk") &&
-                    !path.startsWith("/listen")) {
+                    !path.startsWith("/telemetry") && !path.startsWith("/cmd") && !path.startsWith("/talk")) {
                     val name = path.trimStart('/')
                     if (name.contains("..")) { respond(out, 404, "text/plain", "not found".toByteArray()); return }
                     asset(out, name, mime(name)); return
@@ -120,7 +116,6 @@ class MjpegServer(
                         core.talk(buf, off)
                         respond(out, 200, "application/json", "{}".toByteArray())
                     }
-                    "/listen" -> listen(s, out)
                     "/snapshot.jpg" -> snapshot(out)
                     "/stream" -> stream(s, out)
                     else -> respond(out, 404, "text/plain", "not found".toByteArray())
@@ -154,26 +149,6 @@ class MjpegServer(
         } finally { hub.hi.clients.decrementAndGet() }
     }
 
-    private fun listen(s: Socket, out: OutputStream) {
-        val m = mic
-        if (m == null || !micLive() || !m.hasPerm()) {
-            respond(out, 409, "application/json", """{"error":"Mic live di HP rover mati atau belum diizinkan"}""".toByteArray()); return
-        }
-        m.channel.clients.incrementAndGet()
-        try {
-            out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\n" +
-                "Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n").toByteArray())
-            out.flush()
-            s.soTimeout = 0
-            var last = m.channel.currentSeq()
-            while (running && !s.isClosed && micLive()) {
-                val f = m.channel.await(last, 1000) ?: continue
-                last = f.first
-                out.write(f.second); out.flush()
-            }
-        } finally { m.channel.clients.decrementAndGet() }
-    }
-
     private fun snapshot(out: OutputStream) {
         hub.hi.clients.incrementAndGet()
         try {
@@ -198,7 +173,7 @@ class MjpegServer(
     }
 
     private fun respond(out: OutputStream, code: Int, type: String, body: ByteArray) {
-        val status = when (code) { 200 -> "OK"; 204 -> "No Content"; 403 -> "Forbidden"; 404 -> "Not Found"; 409 -> "Conflict"; else -> "Service Unavailable" }
+        val status = when (code) { 200 -> "OK"; 204 -> "No Content"; 403 -> "Forbidden"; 404 -> "Not Found"; else -> "Service Unavailable" }
         out.write(("HTTP/1.1 $code $status\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\n" +
             "Cache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\n" +
             "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\n" +
